@@ -52,8 +52,14 @@
   .campo { background:#f6f6fa; border-radius:12px; padding:12px; }
   .campo small { display:block; color:#666; margin-bottom:5px; }
   .campo strong { font-size:18px; }
-  .blister { margin-top:20px; }
-  .blister img { max-width:340px; width:100%; object-fit:contain; }
+  .thumb { width:86px; height:64px; flex:0 0 86px; background:#f0f0f5; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:30px; overflow:hidden; }
+  .thumb img { width:100%; height:100%; object-fit:contain; background:#fff; }
+  .fotos-detalhe { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:18px; }
+  .foto-detalhe { margin:0; background:#f6f6fa; border-radius:14px; padding:12px; }
+  .foto-detalhe figcaption { font-weight:bold; margin-bottom:10px; }
+  .foto-detalhe-img { min-height:220px; display:flex; align-items:center; justify-content:center; font-size:44px; background:#fff; border-radius:10px; overflow:hidden; }
+  .foto-detalhe-img img { width:100%; max-height:340px; object-fit:contain; }
+  @media (max-width: 560px) { .fotos-detalhe { grid-template-columns:1fr; } }
   .fechar-detalhe { display:none; }
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
   .modal.aberto { display:flex; }
@@ -151,7 +157,7 @@
 <div id="toast"></div>
 
 <script>
-const API_URL = 'https://script.google.com/macros/s/AKfycbw-BFtNqPuWb1BwALjBxIqW7VHjrOqMvflRWcbQ6w1G1_oSp0TZM3atYZo-BkNgChYh/exec';
+const API_URL = 'COLE_AQUI_A_URL_DO_APPS_SCRIPT';
 
 let categoriaAtual = null;
 let itens = [];
@@ -170,6 +176,11 @@ function esc(valor) {
 }
 function normalizar(texto) {
   return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function limparTitulo(texto) {
+  return String(texto || '')
+    .replace(/【entity-([^¦]+)¦canonical_name=[^】]+】/g, '$1')
+    .trim();
 }
 function toast(mensagem) {
   const el = document.getElementById('toast');
@@ -236,15 +247,15 @@ async function carregarCategorias() {
       '<div class="qtde-topo"><h2>◔ Qtde Miniaturas</h2>' +
       '<div class="qtde-total">' + total + '</div></div>' +
       '<div class="qtde-itens">' + resposta.categorias.map(function(c) {
-        return '<span>' + esc(c.nome) + ': <strong>' + c.total + '</strong></span>';
+        return '<span>' + esc(limparTitulo(c.nome)) + ': <strong>' + c.total + '</strong></span>';
       }).join('') + '</div>';
 
     caixa.innerHTML = resposta.categorias.map(function(c) {
       const logo = c.imagem && c.imagem.indexOf('http') === 0
         ? '<img class="card-logo" src="' + esc(c.imagem) + '" alt="">' : '';
-      return '<button class="card" data-categoria="' + esc(c.id) + '" data-nome="' + esc(c.nome) +
+      return '<button class="card" data-categoria="' + esc(c.id) + '" data-nome="' + esc(limparTitulo(c.nome)) +
         '" style="border-top-color:' + (cores[c.id] || '#16006e') + '">' + logo +
-        '<strong>' + esc(c.nome) + '</strong><span>' +
+        '<strong>' + esc(limparTitulo(c.nome)) + '</strong><span>' +
         (c.existe ? c.total + ' itens' : 'Aba não encontrada: ' + esc(c.aba)) +
         '</span></button>';
     }).join('');
@@ -261,11 +272,11 @@ async function carregarCategorias() {
 }
 
 async function abrirCategoria(id, nome) {
-  categoriaAtual = { id:id, nome:nome };
+  categoriaAtual = { id:id, nome:limparTitulo(nome) };
   selecionado = null;
   document.getElementById('viewInicio').hidden = true;
   document.getElementById('viewLista').hidden = false;
-  document.getElementById('tituloCategoria').textContent = nome;
+  document.getElementById('tituloCategoria').textContent = limparTitulo(nome);
   document.getElementById('busca').value = '';
   document.getElementById('lista').innerHTML = '<div class="aviso">Carregando...</div>';
   fecharDetalhe();
@@ -303,8 +314,8 @@ function renderLista() {
   lista.innerHTML = filtrados.map(function(item) {
     const indice = itens.indexOf(item);
     const foto = item.miniatura && item.miniatura.indexOf('http') === 0
-      ? '<img src="' + esc(item.miniatura) + '" alt="" loading="lazy">'
-      : '<div class="sem-foto">🚗</div>';
+      ? '<div class="thumb"><img src="' + esc(item.miniatura) + '" alt="" loading="lazy" onerror="this.parentNode.innerHTML=&quot;<span>🚗</span>&quot;"></div>'
+      : '<div class="thumb" data-caminho="' + esc(item.miniaturaCaminho || '') + '"><span>🚗</span></div>';
     return '<button class="item' +
       (selecionado && selecionado.id === item.id ? ' selecionado' : '') +
       '" data-indice="' + indice + '">' + foto +
@@ -321,6 +332,72 @@ function renderLista() {
       else mostrarDetalhe(itens[indice]);
     });
   });
+  observarMiniaturas();
+}
+
+
+let filaImagens = new Map();
+let timerImagens = null;
+let observadorImagens = null;
+
+function aplicarImagem(elemento, url) {
+  if (!url) {
+    elemento.innerHTML = '<span>🚗</span>';
+    return;
+  }
+  elemento.innerHTML = '<img src="' + esc(url) + '" alt="" loading="lazy">';
+}
+
+function enfileirarImagem(caminho, elemento) {
+  if (!caminho || caminho.indexOf('http') === 0) return;
+  if (!filaImagens.has(caminho)) filaImagens.set(caminho, []);
+  filaImagens.get(caminho).push(elemento);
+  clearTimeout(timerImagens);
+  timerImagens = setTimeout(processarFilaImagens, 250);
+}
+
+async function processarFilaImagens() {
+  const entradas = Array.from(filaImagens.entries()).slice(0, 40);
+  entradas.forEach(function(entrada) { filaImagens.delete(entrada[0]); });
+  if (!entradas.length) return;
+  try {
+    const resposta = await postar({
+      acao: 'resolverImagens',
+      caminhos: entradas.map(function(entrada) { return entrada[0]; })
+    });
+    entradas.forEach(function(entrada) {
+      const caminho = entrada[0];
+      const url = (resposta.imagens && resposta.imagens[caminho]) || '';
+      entrada[1].forEach(function(elemento) { aplicarImagem(elemento, url); });
+      itens.forEach(function(item) {
+        if (item.miniaturaCaminho === caminho) item.miniatura = url;
+        if (item.blisterCaminho === caminho) item.blister = url;
+      });
+    });
+  } catch (erro) {
+    console.warn('Erro ao carregar imagens:', erro);
+  }
+  if (filaImagens.size) timerImagens = setTimeout(processarFilaImagens, 250);
+}
+
+function observarMiniaturas() {
+  const elementos = document.querySelectorAll('.thumb[data-caminho]');
+  if (!('IntersectionObserver' in window)) {
+    elementos.forEach(function(elemento) {
+      enfileirarImagem(elemento.dataset.caminho, elemento);
+    });
+    return;
+  }
+  if (observadorImagens) observadorImagens.disconnect();
+  observadorImagens = new IntersectionObserver(function(entradas) {
+    entradas.forEach(function(entrada) {
+      if (entrada.isIntersecting) {
+        enfileirarImagem(entrada.target.dataset.caminho, entrada.target);
+        observadorImagens.unobserve(entrada.target);
+      }
+    });
+  }, { rootMargin: '300px' });
+  elementos.forEach(function(elemento) { observadorImagens.observe(elemento); });
 }
 
 function campo(rotulo, valor) {
@@ -328,27 +405,39 @@ function campo(rotulo, valor) {
   return '<div class="campo"><small>' + esc(rotulo) + '</small><strong>' +
     esc(valor) + '</strong></div>';
 }
+function fotoDetalhe(rotulo, url, caminho) {
+  const conteudo = url && url.indexOf('http') === 0
+    ? '<img src="' + esc(url) + '" alt="">'
+    : '<span>🚗</span>';
+  return '<figure class="foto-detalhe"><figcaption>' + esc(rotulo) + '</figcaption>' +
+    '<div class="foto-detalhe-img" data-caminho="' + esc(caminho || '') + '">' +
+    conteudo + '</div></figure>';
+}
+
 function mostrarDetalhe(item) {
   selecionado = item;
   renderLista();
   const ehPack = categoriaAtual.id === 'pack';
   document.getElementById('detalhe').innerHTML =
     '<button class="btn-light fechar-detalhe" onclick="fecharDetalhe()">← Voltar</button>' +
-    (item.miniatura && item.miniatura.indexOf('http') === 0
-      ? '<img class="foto-grande" src="' + esc(item.miniatura) + '" alt="">' : '') +
-    '<h3>' + esc(item.nome) + '</h3><div class="campos">' +
+    '<h3>' + esc(item.nome) + '</h3>' +
+    '<div class="fotos-detalhe">' +
+      fotoDetalhe('Miniatura', item.miniatura, item.miniaturaCaminho) +
+      fotoDetalhe(ehPack ? 'Foto Pack' : 'Blister', item.blister, item.blisterCaminho) +
+    '</div>' +
+    '<div class="campos">' +
     campo('Código', item.id) +
     campo('Ano', item.ano) +
     campo(ehPack ? 'Pack' : 'Tipo', ehPack ? item.pack : item.tipo) +
     campo('Origem', item.origem) +
     '</div>' +
-    (item.blister && item.blister.indexOf('http') === 0
-      ? '<div class="blister"><h4>' + (ehPack ? 'Foto Pack' : 'Blister') +
-        '</h4><img src="' + esc(item.blister) + '" alt=""></div>' : '') +
     '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
   document.getElementById('detalhe').classList.add('aberto');
   document.getElementById('btnEditarDetalhe')
     .addEventListener('click', function() { abrirFormulario(item); });
+  document.querySelectorAll('.foto-detalhe-img[data-caminho]').forEach(function(elemento) {
+    enfileirarImagem(elemento.dataset.caminho, elemento);
+  });
 }
 function fecharDetalhe() {
   document.getElementById('detalhe').classList.remove('aberto');
@@ -366,8 +455,8 @@ function abrirFormulario(item) {
   document.getElementById('fAno').value = item ? item.ano : '';
   document.getElementById('fTipo').value = item ? (ehPack ? item.pack : item.tipo) : '';
   document.getElementById('fOrigem').value = item ? item.origem : '';
-  document.getElementById('fMiniatura').value = item ? item.miniatura : '';
-  document.getElementById('fBlister').value = item ? item.blister : '';
+  document.getElementById('fMiniatura').value = item ? (item.miniaturaCaminho || item.miniatura || '') : '';
+  document.getElementById('fBlister').value = item ? (item.blisterCaminho || item.blister || '') : '';
   document.getElementById('arquivoMiniatura').value = '';
   document.getElementById('arquivoBlister').value = '';
   mostrarPreview('previewMiniatura', item ? item.miniatura : '');
