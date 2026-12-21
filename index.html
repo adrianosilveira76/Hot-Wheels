@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16006e">
+<title>Coleção V2.0</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, Helvetica, sans-serif; background:#f3f4f8; color:#1d1d2b; }
+  header { background:#16006e; color:#fff; padding:16px 20px; display:flex; align-items:center; gap:14px; position:sticky; top:0; z-index:20; }
+  header .logo { font-size:30px; }
+  header h1 { margin:0; font-size:24px; }
+  header p { margin:2px 0 0; opacity:.85; font-size:14px; }
+  main { max-width:1280px; margin:0 auto; padding:20px; }
+  .qtde { background:#fff; border-radius:16px; padding:18px 20px; margin-bottom:16px; box-shadow:0 3px 14px rgba(0,0,0,.08); }
+  .qtde-topo { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .qtde-topo h2 { margin:0; font-size:20px; flex:1; }
+  .qtde-total { font-size:34px; font-weight:bold; color:#16006e; }
+  .qtde-itens { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .qtde-itens span { background:#eef0f7; border-radius:999px; padding:7px 12px; font-size:14px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; }
+  .card { background:#fff; border:0; border-top:6px solid #16006e; border-radius:16px; padding:20px 18px; text-align:left; cursor:pointer; box-shadow:0 3px 14px rgba(0,0,0,.08); }
+  .card:hover { transform:translateY(-2px); }
+  .card-logo { width:100%; height:92px; object-fit:contain; margin-bottom:14px; }
+  .card strong { display:block; font-size:21px; margin-bottom:8px; }
+  .card span { color:#666; }
+  .toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .toolbar h2 { margin:0; flex:1; min-width:160px; }
+  button, .btn { border:0; border-radius:10px; padding:11px 16px; cursor:pointer; font-weight:bold; }
+  .btn-primary { background:#16006e; color:#fff; }
+  .btn-light { background:#fff; color:#16006e; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .btn-danger { background:#b42318; color:#fff; }
+  input { width:100%; padding:12px; border:1px solid #cfd2dc; border-radius:10px; font-size:16px; background:#fff; }
+  .busca { max-width:420px; }
+  .layout { display:grid; grid-template-columns:minmax(340px, 520px) 1fr; gap:18px; align-items:start; }
+  .lista { background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 3px 14px rgba(0,0,0,.08); }
+  .item { display:flex; gap:14px; align-items:center; width:100%; background:#fff; border:0; border-bottom:1px solid #ececf2; padding:12px 14px; text-align:left; cursor:pointer; font-weight:normal; border-radius:0; }
+  .item:hover, .item.selecionado { background:#e7e3f7; }
+  .item img, .sem-foto { width:86px; height:64px; object-fit:contain; background:#fff; border-radius:8px; flex:0 0 86px; }
+  .sem-foto { display:flex; align-items:center; justify-content:center; font-size:30px; background:#f0f0f5; }
+  .item-info { flex:1; min-width:0; }
+  .item-info strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item-info span { color:#666; font-size:14px; }
+  .ano { font-weight:bold; }
+  .editar { background:transparent; font-size:18px; padding:8px; }
+  .detalhe { background:#fff; border-radius:16px; padding:20px; box-shadow:0 3px 14px rgba(0,0,0,.08); position:sticky; top:92px; }
+  .detalhe .foto-grande { width:100%; max-height:430px; object-fit:contain; background:#fff; }
+  .detalhe h3 { font-size:26px; margin:16px 0; }
+  .campos { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }
+  .campo { background:#f6f6fa; border-radius:12px; padding:12px; }
+  .campo small { display:block; color:#666; margin-bottom:5px; }
+  .campo strong { font-size:18px; }
+  .blister { margin-top:20px; }
+  .blister img { max-width:340px; width:100%; object-fit:contain; }
+  .fechar-detalhe { display:none; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:50; }
+  .modal.aberto { display:flex; }
+  .modal-caixa { background:#fff; width:min(680px,100%); max-height:92vh; overflow:auto; border-radius:18px; padding:22px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .form-grid .inteiro { grid-column:1 / -1; }
+  label { font-weight:bold; display:block; margin-bottom:6px; }
+  .acoes { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; flex-wrap:wrap; }
+  .preview { max-width:220px; max-height:160px; object-fit:contain; display:none; margin-top:8px; }
+  .aviso { background:#fff; padding:22px; border-radius:16px; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#1d1d2b; color:#fff; padding:13px 18px; border-radius:12px; display:none; z-index:80; max-width:92vw; text-align:center; }
+  @media (max-width: 820px) {
+    main { padding:14px; }
+    .layout { grid-template-columns:1fr; }
+    .detalhe { position:fixed; inset:0; z-index:40; overflow:auto; border-radius:0; transform:translateX(100%); transition:.25s; }
+    .detalhe.aberto { transform:translateX(0); }
+    .fechar-detalhe { display:inline-block; }
+    .form-grid { grid-template-columns:1fr; }
+    .busca { max-width:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🚗</div>
+  <div>
+    <h1>Coleção V2.0</h1>
+    <p id="subtitulo">Minha coleção de miniaturas</p>
+  </div>
+</header>
+
+<main>
+  <section id="viewInicio">
+    <div id="qtde" class="qtde">Carregando quantidades...</div>
+    <div id="categorias" class="cards"><div class="aviso">Carregando categorias...</div></div>
+  </section>
+
+  <section id="viewLista" hidden>
+    <div class="toolbar">
+      <button class="btn-light" id="btnVoltar">← Início</button>
+      <h2 id="tituloCategoria"></h2>
+      <input class="busca" id="busca" type="search" placeholder="🔎 Buscar por nome, tipo, ano ou código">
+      <button class="btn-primary" id="btnNovo">+ Novo</button>
+    </div>
+    <div class="layout">
+      <div id="lista" class="lista"></div>
+      <aside id="detalhe" class="detalhe">
+        <div class="aviso">Selecione um item da lista.</div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="modal" class="modal">
+  <form id="formulario" class="modal-caixa">
+    <h2 id="tituloForm">Novo item</h2>
+    <div class="form-grid">
+      <div class="inteiro">
+        <label for="fNome">Nome</label>
+        <input id="fNome" required>
+      </div>
+      <div>
+        <label for="fAno">Ano</label>
+        <input id="fAno" type="number" inputmode="numeric">
+      </div>
+      <div>
+        <label for="fTipo" id="labelTipo">Tipo</label>
+        <input id="fTipo">
+      </div>
+      <div class="inteiro" id="wrapOrigem">
+        <label for="fOrigem">Origem</label>
+        <input id="fOrigem">
+      </div>
+      <div class="inteiro">
+        <label for="fMiniatura">Foto da miniatura, URL</label>
+        <input id="fMiniatura" placeholder="Cole a URL ou envie um arquivo abaixo">
+        <input id="arquivoMiniatura" type="file" accept="image/*">
+        <img id="previewMiniatura" class="preview" alt="">
+      </div>
+      <div class="inteiro">
+        <label for="fBlister" id="labelBlister">Blister, URL</label>
+        <input id="fBlister" placeholder="Cole a URL ou envie um arquivo abaixo">
+        <input id="arquivoBlister" type="file" accept="image/*">
+        <img id="previewBlister" class="preview" alt="">
+      </div>
+    </div>
+    <div class="acoes">
+      <button type="button" class="btn-danger" id="btnExcluir" hidden>Excluir</button>
+      <button type="button" class="btn-light" id="btnCancelar">Cancelar</button>
+      <button type="submit" class="btn-primary" id="btnSalvar">Salvar</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API_URL = 'COLE_AQUI_A_URL_DO_APPS_SCRIPT';
+
+let categoriaAtual = null;
+let itens = [];
+let selecionado = null;
+let editandoId = '';
+
+const cores = {
+  hotwheels:'#d90429', matchbox:'#f4b400', maisto:'#b42318',
+  steelcar:'#315a7d', pack:'#6a4c93', outros:'#444', macdonalds:'#e09f00'
+};
+
+function esc(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, function(c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function normalizar(texto) {
+  return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+function toast(mensagem) {
+  const el = document.getElementById('toast');
+  el.textContent = mensagem;
+  el.style.display = 'block';
+  setTimeout(function(){ el.style.display = 'none'; }, 5000);
+}
+function jsonp(acao, parametros) {
+  return new Promise(function(resolve, reject) {
+    const callback = 'cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const script = document.createElement('script');
+    const query = new URLSearchParams(
+      Object.assign({ api:'1', acao:acao, callback:callback }, parametros || {}));
+    const timer = setTimeout(function() {
+      limpar();
+      reject(new Error('Tempo esgotado ao carregar.'));
+    }, 30000);
+    function limpar() { clearTimeout(timer); delete window[callback]; script.remove(); }
+    window[callback] = function(resposta) { limpar(); resolve(resposta); };
+    script.onerror = function() {
+      limpar();
+      reject(new Error(
+        'Erro ao conectar com o Apps Script. Confira a implantação: executar como Eu, ' +
+        'acesso Qualquer pessoa, e gere uma nova versão depois de autorizar as permissões.'));
+    };
+    script.src = API_URL + '?' + query.toString();
+    document.body.appendChild(script);
+  });
+}
+async function postar(payload) {
+  const resposta = await fetch(API_URL, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body:JSON.stringify(payload)
+  });
+  const texto = await resposta.text();
+  let dados;
+  try {
+    dados = JSON.parse(texto);
+  } catch (erro) {
+    throw new Error(
+      'O Apps Script não respondeu como API. Confira a implantação: executar como Eu, ' +
+      'acesso Qualquer pessoa, e gere uma nova versão depois de autorizar as permissões.');
+  }
+  if (!dados.ok) throw new Error(dados.erro || 'Erro ao salvar.');
+  return dados;
+}
+
+async function carregarCategorias() {
+  const caixa = document.getElementById('categorias');
+  const qtde = document.getElementById('qtde');
+  if (API_URL.indexOf('COLE_AQUI') === 0) {
+    qtde.textContent = 'Cole a URL do Apps Script em API_URL no index.html.';
+    caixa.innerHTML = '';
+    return;
+  }
+  try {
+    const resposta = await jsonp('categorias');
+    if (!resposta.ok) throw new Error(resposta.erro);
+    const total = resposta.categorias.reduce(function(soma, c) { return soma + c.total; }, 0);
+    document.getElementById('subtitulo').textContent = total + ' itens na coleção';
+
+    qtde.innerHTML =
+      '<div class="qtde-topo"><h2>◔ Qtde Miniaturas</h2>' +
+      '<div class="qtde-total">' + total + '</div></div>' +
+      '<div class="qtde-itens">' + resposta.categorias.map(function(c) {
+        return '<span>' + esc(c.nome) + ': <strong>' + c.total + '</strong></span>';
+      }).join('') + '</div>';
+
+    caixa.innerHTML = resposta.categorias.map(function(c) {
+      const logo = c.imagem && c.imagem.indexOf('http') === 0
+        ? '<img class="card-logo" src="' + esc(c.imagem) + '" alt="">' : '';
+      return '<button class="card" data-categoria="' + esc(c.id) + '" data-nome="' + esc(c.nome) +
+        '" style="border-top-color:' + (cores[c.id] || '#16006e') + '">' + logo +
+        '<strong>' + esc(c.nome) + '</strong><span>' +
+        (c.existe ? c.total + ' itens' : 'Aba não encontrada: ' + esc(c.aba)) +
+        '</span></button>';
+    }).join('');
+
+    caixa.querySelectorAll('[data-categoria]').forEach(function(botao) {
+      botao.addEventListener('click', function() {
+        abrirCategoria(botao.dataset.categoria, botao.dataset.nome);
+      });
+    });
+  } catch (erro) {
+    qtde.textContent = 'Erro: ' + erro.message;
+    caixa.innerHTML = '';
+  }
+}
+
+async function abrirCategoria(id, nome) {
+  categoriaAtual = { id:id, nome:nome };
+  selecionado = null;
+  document.getElementById('viewInicio').hidden = true;
+  document.getElementById('viewLista').hidden = false;
+  document.getElementById('tituloCategoria').textContent = nome;
+  document.getElementById('busca').value = '';
+  document.getElementById('lista').innerHTML = '<div class="aviso">Carregando...</div>';
+  fecharDetalhe();
+  try {
+    const resposta = await jsonp('listar', { categoria:id });
+    if (!resposta.ok) throw new Error(resposta.erro);
+    itens = resposta.itens || [];
+    if (resposta.aviso) toast(resposta.aviso);
+    renderLista();
+  } catch (erro) {
+    document.getElementById('lista').innerHTML =
+      '<div class="aviso">Erro: ' + esc(erro.message) + '</div>';
+  }
+}
+
+function itensFiltrados() {
+  const termo = normalizar(document.getElementById('busca').value);
+  if (!termo) return itens;
+  return itens.filter(function(item) {
+    return normalizar(
+      [item.id, item.nome, item.tipo, item.pack, item.origem, item.ano].join(' ')
+    ).includes(termo);
+  });
+}
+
+function renderLista() {
+  const lista = document.getElementById('lista');
+  const filtrados = itensFiltrados();
+  document.getElementById('tituloCategoria').textContent =
+    categoriaAtual.nome + ' (' + filtrados.length + ')';
+  if (!filtrados.length) {
+    lista.innerHTML = '<div class="aviso">Nenhum item encontrado.</div>';
+    return;
+  }
+  lista.innerHTML = filtrados.map(function(item) {
+    const indice = itens.indexOf(item);
+    const foto = item.miniatura && item.miniatura.indexOf('http') === 0
+      ? '<img src="' + esc(item.miniatura) + '" alt="" loading="lazy">'
+      : '<div class="sem-foto">🚗</div>';
+    return '<button class="item' +
+      (selecionado && selecionado.id === item.id ? ' selecionado' : '') +
+      '" data-indice="' + indice + '">' + foto +
+      '<span class="item-info"><strong>' + esc(item.nome) + '</strong><span>' +
+      esc(item.tipo || item.pack || item.origem || '') + '</span></span>' +
+      '<span class="ano">' + esc(item.ano || '') + '</span>' +
+      '<span class="editar" data-editar="' + indice + '" title="Editar">✎</span></button>';
+  }).join('');
+
+  lista.querySelectorAll('[data-indice]').forEach(function(botao) {
+    botao.addEventListener('click', function(evento) {
+      const indice = Number(botao.dataset.indice);
+      if (evento.target.dataset.editar !== undefined) abrirFormulario(itens[indice]);
+      else mostrarDetalhe(itens[indice]);
+    });
+  });
+}
+
+function campo(rotulo, valor) {
+  if (!valor) return '';
+  return '<div class="campo"><small>' + esc(rotulo) + '</small><strong>' +
+    esc(valor) + '</strong></div>';
+}
+function mostrarDetalhe(item) {
+  selecionado = item;
+  renderLista();
+  const ehPack = categoriaAtual.id === 'pack';
+  document.getElementById('detalhe').innerHTML =
+    '<button class="btn-light fechar-detalhe" onclick="fecharDetalhe()">← Voltar</button>' +
+    (item.miniatura && item.miniatura.indexOf('http') === 0
+      ? '<img class="foto-grande" src="' + esc(item.miniatura) + '" alt="">' : '') +
+    '<h3>' + esc(item.nome) + '</h3><div class="campos">' +
+    campo('Código', item.id) +
+    campo('Ano', item.ano) +
+    campo(ehPack ? 'Pack' : 'Tipo', ehPack ? item.pack : item.tipo) +
+    campo('Origem', item.origem) +
+    '</div>' +
+    (item.blister && item.blister.indexOf('http') === 0
+      ? '<div class="blister"><h4>' + (ehPack ? 'Foto Pack' : 'Blister') +
+        '</h4><img src="' + esc(item.blister) + '" alt=""></div>' : '') +
+    '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
+  document.getElementById('detalhe').classList.add('aberto');
+  document.getElementById('btnEditarDetalhe')
+    .addEventListener('click', function() { abrirFormulario(item); });
+}
+function fecharDetalhe() {
+  document.getElementById('detalhe').classList.remove('aberto');
+}
+
+function abrirFormulario(item) {
+  const ehPack = categoriaAtual.id === 'pack';
+  editandoId = item ? item.id : '';
+  document.getElementById('tituloForm').textContent = item ? 'Editar item' : 'Novo item';
+  document.getElementById('labelTipo').textContent = ehPack ? 'Pack' : 'Tipo';
+  document.getElementById('labelBlister').textContent =
+    ehPack ? 'Foto Pack, URL' : 'Blister, URL';
+  document.getElementById('wrapOrigem').style.display = ehPack ? 'none' : '';
+  document.getElementById('fNome').value = item ? item.nome : '';
+  document.getElementById('fAno').value = item ? item.ano : '';
+  document.getElementById('fTipo').value = item ? (ehPack ? item.pack : item.tipo) : '';
+  document.getElementById('fOrigem').value = item ? item.origem : '';
+  document.getElementById('fMiniatura').value = item ? item.miniatura : '';
+  document.getElementById('fBlister').value = item ? item.blister : '';
+  document.getElementById('arquivoMiniatura').value = '';
+  document.getElementById('arquivoBlister').value = '';
+  mostrarPreview('previewMiniatura', item ? item.miniatura : '');
+  mostrarPreview('previewBlister', item ? item.blister : '');
+  document.getElementById('btnExcluir').hidden = !item;
+  document.getElementById('modal').classList.add('aberto');
+}
+function fecharFormulario() {
+  document.getElementById('modal').classList.remove('aberto');
+}
+function mostrarPreview(id, url) {
+  const img = document.getElementById(id);
+  if (url && url.indexOf('http') === 0) { img.src = url; img.style.display = 'block'; }
+  else img.style.display = 'none';
+}
+function ligarPreview(inputId, previewId) {
+  document.getElementById(inputId).addEventListener('change', function() {
+    const arquivo = this.files[0];
+    if (arquivo) mostrarPreview(previewId, URL.createObjectURL(arquivo));
+  });
+}
+ligarPreview('arquivoMiniatura', 'previewMiniatura');
+ligarPreview('arquivoBlister', 'previewBlister');
+
+function lerArquivoDataUrl(arquivo) {
+  return new Promise(function(resolve, reject) {
+    const leitor = new FileReader();
+    leitor.onload = function() { resolve(leitor.result); };
+    leitor.onerror = reject;
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+async function arquivoBase64(inputId) {
+  const arquivo = document.getElementById(inputId).files[0];
+  if (!arquivo) return null;
+
+  if (arquivo.type.indexOf('image/') === 0 && arquivo.size > 700 * 1024) {
+    try {
+      const urlTemporaria = URL.createObjectURL(arquivo);
+      const imagem = await new Promise(function(resolve, reject) {
+        const img = new Image();
+        img.onload = function() { resolve(img); };
+        img.onerror = reject;
+        img.src = urlTemporaria;
+      });
+      const escala = Math.min(
+        1, 1400 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(imagem.naturalWidth * escala);
+      canvas.height = Math.round(imagem.naturalHeight * escala);
+      const contexto = canvas.getContext('2d');
+      contexto.fillStyle = '#ffffff';
+      contexto.fillRect(0, 0, canvas.width, canvas.height);
+      contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(urlTemporaria);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+      return {
+        base64: String(dataUrl).split(',')[1],
+        mime: 'image/jpeg',
+        nome: arquivo.name.replace(/\.[^.]+$/, '') + '.jpg'
+      };
+    } catch (erro) {
+      // Se não conseguir reduzir, envia o arquivo original.
+    }
+  }
+
+  const dataUrl = await lerArquivoDataUrl(arquivo);
+  return {
+    base64: String(dataUrl).split(',')[1],
+    mime: arquivo.type || 'image/jpeg',
+    nome: arquivo.name
+  };
+}
+
+document.getElementById('formulario').addEventListener('submit', async function(evento) {
+  evento.preventDefault();
+  const botao = document.getElementById('btnSalvar');
+  botao.disabled = true;
+  botao.textContent = 'Salvando...';
+  try {
+    const miniatura = await arquivoBase64('arquivoMiniatura');
+    const blister = await arquivoBase64('arquivoBlister');
+    const tipo = document.getElementById('fTipo').value.trim();
+    const dados = {
+      id: editandoId,
+      nome: document.getElementById('fNome').value.trim(),
+      ano: document.getElementById('fAno').value,
+      tipo: tipo,
+      pack: tipo,
+      origem: document.getElementById('fOrigem').value.trim(),
+      miniatura: document.getElementById('fMiniatura').value.trim(),
+      blister: document.getElementById('fBlister').value.trim()
+    };
+    if (miniatura) {
+      dados.miniaturaBase64 = miniatura.base64;
+      dados.miniaturaMime = miniatura.mime;
+      dados.miniaturaNome = miniatura.nome;
+    }
+    if (blister) {
+      dados.blisterBase64 = blister.base64;
+      dados.blisterMime = blister.mime;
+      dados.blisterNome = blister.nome;
+    }
+    await postar({ acao:'salvar', categoria:categoriaAtual.id, dados:dados });
+    fecharFormulario();
+    toast('Item salvo.');
+    await abrirCategoria(categoriaAtual.id, categoriaAtual.nome);
+  } catch (erro) {
+    toast('Erro: ' + erro.message);
+  } finally {
+    botao.disabled = false;
+    botao.textContent = 'Salvar';
+  }
+});
+
+document.getElementById('btnExcluir').addEventListener('click', async function() {
+  if (!confirm('Excluir este item da planilha?')) return;
+  try {
+    await postar({ acao:'excluir', categoria:categoriaAtual.id, id:editandoId });
+    fecharFormulario();
+    toast('Item excluído.');
+    await abrirCategoria(categoriaAtual.id, categoriaAtual.nome);
+  } catch (erro) {
+    toast('Erro: ' + erro.message);
+  }
+});
+
+document.getElementById('btnVoltar').addEventListener('click', function() {
+  document.getElementById('viewLista').hidden = true;
+  document.getElementById('viewInicio').hidden = false;
+  carregarCategorias();
+});
+document.getElementById('btnNovo').addEventListener('click', function() { abrirFormulario(null); });
+document.getElementById('btnCancelar').addEventListener('click', fecharFormulario);
+document.getElementById('busca').addEventListener('input', renderLista);
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function() {});
+}
+carregarCategorias();
+</script>
+</body>
+</html>
