@@ -197,7 +197,7 @@ function jsonp(acao, parametros) {
     const timer = setTimeout(function() {
       limpar();
       reject(new Error('Tempo esgotado ao carregar.'));
-    }, 30000);
+    }, 60000);
     function limpar() { clearTimeout(timer); delete window[callback]; script.remove(); }
     window[callback] = function(resposta) { limpar(); resolve(resposta); };
     script.onerror = function() {
@@ -280,6 +280,8 @@ async function abrirCategoria(id, nome) {
   document.getElementById('busca').value = '';
   document.getElementById('lista').innerHTML = '<div class="aviso">Carregando...</div>';
   fecharDetalhe();
+  document.getElementById('detalhe').innerHTML =
+    '<div class="aviso">Selecione um item da lista.</div>';
   try {
     const resposta = await jsonp('listar', { categoria:id });
     if (!resposta.ok) throw new Error(resposta.erro);
@@ -338,6 +340,7 @@ function renderLista() {
 
 let filaImagens = new Map();
 let timerImagens = null;
+let processandoImagens = false;
 let observadorImagens = null;
 
 function aplicarImagem(elemento, url) {
@@ -357,9 +360,14 @@ function enfileirarImagem(caminho, elemento) {
 }
 
 async function processarFilaImagens() {
-  const entradas = Array.from(filaImagens.entries()).slice(0, 40);
+  if (processandoImagens) return;
+  processandoImagens = true;
+  const entradas = Array.from(filaImagens.entries()).slice(0, 12);
   entradas.forEach(function(entrada) { filaImagens.delete(entrada[0]); });
-  if (!entradas.length) return;
+  if (!entradas.length) {
+    processandoImagens = false;
+    return;
+  }
   try {
     const resposta = await postar({
       acao: 'resolverImagens',
@@ -377,6 +385,7 @@ async function processarFilaImagens() {
   } catch (erro) {
     console.warn('Erro ao carregar imagens:', erro);
   }
+  processandoImagens = false;
   if (filaImagens.size) timerImagens = setTimeout(processarFilaImagens, 250);
 }
 
@@ -396,14 +405,13 @@ function observarMiniaturas() {
         observadorImagens.unobserve(entrada.target);
       }
     });
-  }, { rootMargin: '300px' });
+  }, { rootMargin: '150px' });
   elementos.forEach(function(elemento) { observadorImagens.observe(elemento); });
 }
 
 function campo(rotulo, valor) {
-  if (!valor) return '';
   return '<div class="campo"><small>' + esc(rotulo) + '</small><strong>' +
-    esc(valor) + '</strong></div>';
+    esc(valor || '—') + '</strong></div>';
 }
 function fotoDetalhe(rotulo, url, caminho) {
   const conteudo = url && url.indexOf('http') === 0
@@ -426,10 +434,9 @@ function mostrarDetalhe(item) {
       fotoDetalhe(ehPack ? 'Foto Pack' : 'Blister', item.blister, item.blisterCaminho) +
     '</div>' +
     '<div class="campos">' +
-    campo('Código', item.id) +
     campo('Ano', item.ano) +
     campo(ehPack ? 'Pack' : 'Tipo', ehPack ? item.pack : item.tipo) +
-    campo('Origem', item.origem) +
+    (ehPack ? '' : campo('Origem', item.origem)) +
     '</div>' +
     '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
   document.getElementById('detalhe').classList.add('aberto');
