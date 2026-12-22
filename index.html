@@ -80,6 +80,20 @@
     .form-grid { grid-template-columns:1fr; }
     .busca { max-width:none; }
   }
+
+.valor-colecao { margin-top:14px; background:#fff7e6; border:1px solid #f0d9a8; border-radius:12px; padding:12px 14px; }
+.valor-topo { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.valor-topo span { flex:1; font-weight:bold; }
+.valor-topo strong { font-size:26px; color:#7a4d00; }
+.valor-detalhe { margin-top:6px; color:#555; font-size:14px; }
+.valor-categorias { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.valor-categorias span { background:#fff; border-radius:999px; padding:6px 10px; font-size:13px; }
+.ano-valor { display:flex; flex-direction:column; align-items:flex-end; gap:2px; }
+.valor-item { color:#137333; font-weight:bold; font-size:13px; white-space:nowrap; }
+.busca-valor { margin-top:18px; background:#f6f6fa; border-radius:12px; padding:14px; }
+.busca-valor h4 { margin:0 0 10px; }
+.busca-valor-links { display:flex; gap:8px; flex-wrap:wrap; }
+.btn-busca { background:#fff; color:#16006e; border:1px solid #d8d8e6; border-radius:999px; padding:9px 14px; text-decoration:none; font-weight:bold; font-size:14px; }
 </style>
 </head>
 <body>
@@ -134,6 +148,18 @@
         <input id="fOrigem">
       </div>
       <div class="inteiro">
+        <label for="fTermoBusca">Termo de busca do valor</label>
+        <input id="fTermoBusca" placeholder="Ex.: Hot Wheels nome ano série cor blister">
+      </div>
+      <div>
+        <label for="fValorConfirmado" id="labelValorConfirmado">Valor confirmado (R$)</label>
+        <input id="fValorConfirmado" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div>
+        <label for="fValorPago" id="labelValorPago">Valor pago (R$)</label>
+        <input id="fValorPago" inputmode="decimal" placeholder="0,00">
+      </div>
+      <div class="inteiro">
         <label for="fMiniatura">Foto da miniatura, URL</label>
         <input id="fMiniatura" placeholder="Cole a URL ou envie um arquivo abaixo">
         <input id="arquivoMiniatura" type="file" accept="image/*">
@@ -163,6 +189,7 @@ let categoriaAtual = null;
 let itens = [];
 let selecionado = null;
 let editandoId = '';
+let editandoItem = null;
 
 const cores = {
   hotwheels:'#d90429', matchbox:'#f4b400', maisto:'#b42318',
@@ -182,6 +209,86 @@ function limparTitulo(texto) {
     .replace(/【entity-([^¦]+)¦canonical_name=[^】]+】/g, '$1')
     .trim();
 }
+
+function formatarMoeda(valor) {
+  const numero = Number(valor);
+  if (valor === '' || valor === null || valor === undefined || isNaN(numero)) {
+    return 'Não confirmado';
+  }
+  return numero.toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+}
+function numeroFormulario(valor) {
+  if (valor === '' || valor === null || valor === undefined) return '';
+  const numero = Number(valor);
+  return isNaN(numero) ? '' : numero.toFixed(2).replace('.', ',');
+}
+function formatarDataCurta(data) {
+  const partes = String(data || '').slice(0, 10).split('-');
+  return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : data;
+}
+function montarTermoBusca(item) {
+  const ehPack = categoriaAtual && categoriaAtual.id === 'pack' &&
+    String(item.pack || '').trim();
+  const partes = ehPack
+    ? [item.pack, item.ano, 'pack']
+    : [
+        categoriaAtual ? categoriaAtual.nome : '',
+        item.nome, item.ano, item.tipo || item.pack, item.origem
+      ];
+  if (!ehPack && (item.blister || item.blisterCaminho)) partes.push('blister');
+  const vistos = {};
+  return partes.map(function(parte) { return String(parte || '').trim(); })
+    .filter(function(parte) {
+      if (!parte) return false;
+      const chave = normalizar(parte);
+      if (vistos[chave]) return false;
+      vistos[chave] = true;
+      return true;
+    }).join(' ');
+}
+function linksBuscaValor(item) {
+  const termo = String(item.termoBusca || '').trim() || montarTermoBusca(item);
+  const slug = normalizar(termo).replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const ml = 'https://lista.mercadolivre.com.br/' + slug;
+  const ebay = 'https://www.ebay.com/sch/i.html?_nkw=' +
+    encodeURIComponent(termo) + '&LH_Sold=1&LH_Complete=1&_sop=13';
+  const hobbydb = 'https://www.google.com/search?q=' +
+    encodeURIComponent('site:hobbydb.com ' + termo);
+  return '<div class="busca-valor"><h4>Buscar valor</h4>' +
+    '<div class="busca-valor-links">' +
+    '<a class="btn-busca" target="_blank" rel="noopener" href="' + esc(ml) + '">Mercado Livre</a>' +
+    '<a class="btn-busca" target="_blank" rel="noopener" href="' + esc(ebay) + '">eBay vendidos</a>' +
+    '<a class="btn-busca" target="_blank" rel="noopener" href="' + esc(hobbydb) + '">hobbyDB</a>' +
+    '</div></div>';
+}
+async function carregarValores() {
+  const caixa = document.getElementById('valorColecao');
+  if (!caixa) return;
+  try {
+    const resposta = await jsonp('valores');
+    if (!resposta.ok) throw new Error(resposta.erro);
+    const categorias = (resposta.porCategoria || [])
+      .filter(function(c) { return c.confirmados > 0; })
+      .map(function(c) {
+        return '<span>' + esc(limparTitulo(c.nome)) + ': <strong>' +
+          formatarMoeda(c.valorConfirmado) + '</strong> (' +
+          c.confirmados + '/' + c.totalItens + ')</span>';
+      }).join('');
+    caixa.innerHTML =
+      '<div class="valor-topo"><span>Valor confirmado da coleção</span><strong>' +
+      formatarMoeda(resposta.valorConfirmado) + '</strong></div>' +
+      '<div class="valor-detalhe">' + resposta.confirmados + ' de ' +
+      resposta.totalItens + ' itens confirmados · ' + resposta.pendentes +
+      ' pendentes' +
+      (resposta.valorPago ? ' · valor pago ' + formatarMoeda(resposta.valorPago) : '') +
+      '</div>' +
+      (categorias ? '<div class="valor-categorias">' + categorias + '</div>' : '');
+  } catch (erro) {
+    caixa.textContent = 'Valor confirmado da coleção: não foi possível calcular agora.';
+  }
+}
+
 function toast(mensagem) {
   const el = document.getElementById('toast');
   el.textContent = mensagem;
@@ -248,7 +355,9 @@ async function carregarCategorias() {
       '<div class="qtde-total">' + total + '</div></div>' +
       '<div class="qtde-itens">' + resposta.categorias.map(function(c) {
         return '<span>' + esc(limparTitulo(c.nome)) + ': <strong>' + c.total + '</strong></span>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' +
+      '<div class="valor-colecao" id="valorColecao">' +
+      'Valor confirmado da coleção: calculando...</div>';
 
     caixa.innerHTML = resposta.categorias.map(function(c) {
       const logo = c.imagem && c.imagem.indexOf('http') === 0
@@ -269,6 +378,7 @@ async function carregarCategorias() {
     qtde.textContent = 'Erro: ' + erro.message;
     caixa.innerHTML = '';
   }
+  carregarValores();
 }
 
 async function abrirCategoria(id, nome) {
@@ -299,7 +409,7 @@ function itensFiltrados() {
   if (!termo) return itens;
   return itens.filter(function(item) {
     return normalizar(
-      [item.id, item.nome, item.tipo, item.pack, item.origem, item.ano].join(' ')
+      [item.id, item.nome, item.tipo, item.pack, item.origem, item.ano, item.termoBusca].join(' ')
     ).includes(termo);
   });
 }
@@ -323,7 +433,12 @@ function renderLista() {
       '" data-indice="' + indice + '">' + foto +
       '<span class="item-info"><strong>' + esc(item.nome) + '</strong><span>' +
       esc(item.tipo || item.pack || item.origem || '') + '</span></span>' +
-      '<span class="ano">' + esc(item.ano || '') + '</span>' +
+      '<span class="ano-valor"><span class="ano">' + esc(item.ano || '') + '</span>' +
+      (item.valorConfirmado !== '' && item.valorConfirmado != null
+        ? '<span class="valor-item">' +
+          (categoriaAtual.id === 'pack' ? 'pack ' : '') +
+          formatarMoeda(item.valorConfirmado) + '</span>' : '') +
+      '</span>' +
       '<span class="editar" data-editar="' + indice + '" title="Editar">✎</span></button>';
   }).join('');
 
@@ -442,8 +557,24 @@ function mostrarDetalhe(item) {
     '<div class="campos">' +
     campo('Ano', item.ano) +
     campo(ehPack ? 'Pack' : 'Tipo', ehPack ? item.pack : item.tipo) +
+    (ehPack && item.valorGrupoQtd > 1
+      ? campo('Carrinhos no pack', item.valorGrupoQtd) : '') +
     (ehPack ? '' : campo('Origem', item.origem)) +
+    campo(ehPack ? 'Valor do pack' : 'Valor confirmado',
+      item.valorConfirmado !== '' && item.valorConfirmado != null
+        ? formatarMoeda(item.valorConfirmado) : 'Não confirmado') +
+    (item.valorPago !== '' && item.valorPago != null
+      ? campo(ehPack ? 'Pago pelo pack' : 'Valor pago',
+          formatarMoeda(item.valorPago)) : '') +
+    (item.valorConfirmado !== '' && item.valorConfirmado != null &&
+     item.valorPago !== '' && item.valorPago != null && Number(item.valorPago) > 0
+      ? campo('Valorização',
+          (((Number(item.valorConfirmado) - Number(item.valorPago)) /
+            Number(item.valorPago)) * 100).toFixed(1).replace('.', ',') + '%')
+      : '') +
+    (item.valorData ? campo('Valor consultado em', formatarDataCurta(item.valorData)) : '') +
     '</div>' +
+    linksBuscaValor(item) +
     '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
   document.getElementById('detalhe').classList.add('aberto');
   document.getElementById('btnEditarDetalhe')
@@ -459,15 +590,26 @@ function fecharDetalhe() {
 function abrirFormulario(item) {
   const ehPack = categoriaAtual.id === 'pack';
   editandoId = item ? item.id : '';
+  editandoItem = item || null;
   document.getElementById('tituloForm').textContent = item ? 'Editar item' : 'Novo item';
   document.getElementById('labelTipo').textContent = ehPack ? 'Pack' : 'Tipo';
   document.getElementById('labelBlister').textContent =
     ehPack ? 'Foto Pack, URL' : 'Blister, URL';
   document.getElementById('wrapOrigem').style.display = ehPack ? 'none' : '';
+  document.getElementById('labelValorConfirmado').textContent =
+    ehPack ? 'Valor do pack (R$)' : 'Valor confirmado (R$)';
+  document.getElementById('labelValorPago').textContent =
+    ehPack ? 'Pago pelo pack (R$)' : 'Valor pago (R$)';
   document.getElementById('fNome').value = item ? item.nome : '';
   document.getElementById('fAno').value = item ? item.ano : '';
   document.getElementById('fTipo').value = item ? (ehPack ? item.pack : item.tipo) : '';
   document.getElementById('fOrigem').value = item ? item.origem : '';
+  document.getElementById('fTermoBusca').value = item
+    ? (item.termoBusca || montarTermoBusca(item)) : '';
+  document.getElementById('fValorConfirmado').value = item
+    ? numeroFormulario(item.valorConfirmado) : '';
+  document.getElementById('fValorPago').value = item
+    ? numeroFormulario(item.valorPago) : '';
   document.getElementById('fMiniatura').value = item ? (item.miniaturaCaminho || item.miniatura || '') : '';
   document.getElementById('fBlister').value = item ? (item.blisterCaminho || item.blister || '') : '';
   document.getElementById('arquivoMiniatura').value = '';
@@ -554,6 +696,16 @@ document.getElementById('formulario').addEventListener('submit', async function(
     const miniatura = await arquivoBase64('arquivoMiniatura');
     const blister = await arquivoBase64('arquivoBlister');
     const tipo = document.getElementById('fTipo').value.trim();
+    const termoBusca = document.getElementById('fTermoBusca').value.trim();
+    const valorConfirmadoTexto =
+      document.getElementById('fValorConfirmado').value.trim();
+    const valorPagoTexto = document.getElementById('fValorPago').value.trim();
+    const termoOriginal = editandoItem
+      ? (editandoItem.termoBusca || montarTermoBusca(editandoItem)) : '';
+    const valorConfirmadoOriginal = editandoItem
+      ? numeroFormulario(editandoItem.valorConfirmado) : '';
+    const valorPagoOriginal = editandoItem
+      ? numeroFormulario(editandoItem.valorPago) : '';
     const dados = {
       id: editandoId,
       nome: document.getElementById('fNome').value.trim(),
@@ -562,7 +714,15 @@ document.getElementById('formulario').addEventListener('submit', async function(
       pack: tipo,
       origem: document.getElementById('fOrigem').value.trim(),
       miniatura: document.getElementById('fMiniatura').value.trim(),
-      blister: document.getElementById('fBlister').value.trim()
+      blister: document.getElementById('fBlister').value.trim(),
+      termoBusca: termoBusca,
+      valorConfirmado: valorConfirmadoTexto,
+      valorPago: valorPagoTexto,
+      valoresAlterados: termoBusca !== termoOriginal ||
+        valorConfirmadoTexto !== valorConfirmadoOriginal ||
+        valorPagoTexto !== valorPagoOriginal,
+      valorConfirmadoAlterado:
+        valorConfirmadoTexto !== valorConfirmadoOriginal
     };
     if (miniatura) {
       dados.miniaturaBase64 = miniatura.base64;
