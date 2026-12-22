@@ -378,8 +378,14 @@ async function processarFilaImagens() {
       const url = (resposta.imagens && resposta.imagens[caminho]) || '';
       entrada[1].forEach(function(elemento) { aplicarImagem(elemento, url); });
       itens.forEach(function(item) {
-        if (item.miniaturaCaminho === caminho) item.miniatura = url;
-        if (item.blisterCaminho === caminho) item.blister = url;
+        if (item.miniaturaCaminho === caminho) {
+          item.miniatura = url;
+          item.miniaturaGrande = url;
+        }
+        if (item.blisterCaminho === caminho) {
+          item.blister = url;
+          item.blisterGrande = url;
+        }
       });
     });
   } catch (erro) {
@@ -430,8 +436,8 @@ function mostrarDetalhe(item) {
     '<button class="btn-light fechar-detalhe" onclick="fecharDetalhe()">← Voltar</button>' +
     '<h3>' + esc(item.nome) + '</h3>' +
     '<div class="fotos-detalhe">' +
-      fotoDetalhe('Miniatura', item.miniatura, item.miniaturaCaminho) +
-      fotoDetalhe(ehPack ? 'Foto Pack' : 'Blister', item.blister, item.blisterCaminho) +
+      fotoDetalhe('Miniatura', item.miniaturaGrande || item.miniatura, item.miniaturaCaminho) +
+      fotoDetalhe(ehPack ? 'Foto Pack' : 'Blister', item.blisterGrande || item.blister, item.blisterCaminho) +
     '</div>' +
     '<div class="campos">' +
     campo('Ano', item.ano) +

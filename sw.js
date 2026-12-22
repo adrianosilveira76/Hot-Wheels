@@ -1,4 +1,4 @@
-const CACHE = 'colecao-v5';
+const CACHE = 'colecao-v6';
 const ARQUIVOS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function(evento) {
