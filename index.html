@@ -118,6 +118,9 @@
 @media (max-width: 430px) {
   .card { flex-basis:100%; }
 }
+
+/* qtde miniaturas no final da tela inicial */
+.qtde { margin-top:16px; margin-bottom:0; }
 </style>
 </head>
 <body>
@@ -130,8 +133,8 @@
 
 <main>
   <section id="viewInicio">
-    <div id="qtde" class="qtde">Carregando quantidades...</div>
     <div id="categorias" class="cards"><div class="aviso">Carregando categorias...</div></div>
+    <div id="qtde" class="qtde">Carregando quantidades...</div>
   </section>
 
   <section id="viewLista" hidden>
@@ -378,6 +381,14 @@ async function carregarCategorias() {
   try {
     const resposta = await jsonp('categorias');
     if (!resposta.ok) throw new Error(resposta.erro);
+    const ordemCards = ['hotwheels', 'pack', 'matchbox', 'maisto',
+      'steelcar', 'outros', 'macdonalds'];
+    resposta.categorias.sort(function(a, b) {
+      const posicaoA = ordemCards.indexOf(a.id);
+      const posicaoB = ordemCards.indexOf(b.id);
+      return (posicaoA < 0 ? ordemCards.length : posicaoA) -
+        (posicaoB < 0 ? ordemCards.length : posicaoB);
+    });
     const total = resposta.categorias.reduce(function(soma, c) { return soma + c.total; }, 0);
     document.getElementById('subtitulo').textContent = total + ' itens na coleção';
 
