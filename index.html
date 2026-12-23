@@ -94,13 +94,23 @@
 .busca-valor h4 { margin:0 0 10px; }
 .busca-valor-links { display:flex; gap:8px; flex-wrap:wrap; }
 .btn-busca { background:#fff; color:#16006e; border:1px solid #d8d8e6; border-radius:999px; padding:9px 14px; text-decoration:none; font-weight:bold; font-size:14px; }
+
+/* valores v5: detalhe sem ficar preso abaixo da tela */
+.detalhe { position:static; top:auto; max-height:none; overflow:visible; }
+.fotos-detalhe { margin-bottom:12px; }
+.foto-detalhe-img { min-height:170px; }
+.foto-detalhe-img img { max-height:250px; }
+.busca-valor { margin:0 0 14px; }
+@media (max-width: 820px) {
+  .detalhe { position:fixed; inset:0; overflow:auto; max-height:none; }
+}
 </style>
 </head>
 <body>
 <header>
   <div class="logo">🚗</div>
   <div>
-    <h1>Coleção V2.0</h1>
+    <h1>Coleção V2.0 <small style="font-size:12px;opacity:.75">valores v5</small></h1>
     <p id="subtitulo">Minha coleção de miniaturas</p>
   </div>
 </header>
@@ -389,6 +399,22 @@ async function carregarCategorias() {
   carregarValores();
 }
 
+
+function ordenarItensPack(lista) {
+  return lista.sort(function(a, b) {
+    const anoA = parseInt(a.ano, 10);
+    const anoB = parseInt(b.ano, 10);
+    const anoValidoA = isNaN(anoA) ? Number.MAX_SAFE_INTEGER : anoA;
+    const anoValidoB = isNaN(anoB) ? Number.MAX_SAFE_INTEGER : anoB;
+    if (anoValidoA !== anoValidoB) return anoValidoA - anoValidoB;
+    const pack = String(a.pack || '').localeCompare(
+      String(b.pack || ''), 'pt-BR', { numeric:true, sensitivity:'base' });
+    if (pack !== 0) return pack;
+    return String(a.nome || '').localeCompare(
+      String(b.nome || ''), 'pt-BR', { numeric:true, sensitivity:'base' });
+  });
+}
+
 async function abrirCategoria(id, nome) {
   categoriaAtual = { id:id, nome:limparTitulo(nome) };
   selecionado = null;
@@ -404,6 +430,7 @@ async function abrirCategoria(id, nome) {
     const resposta = await jsonp('listar', { categoria:id });
     if (!resposta.ok) throw new Error(resposta.erro);
     itens = resposta.itens || [];
+    if (id === 'pack') ordenarItensPack(itens);
     if (resposta.aviso) toast(resposta.aviso);
     renderLista();
   } catch (erro) {
@@ -562,6 +589,7 @@ function mostrarDetalhe(item) {
       fotoDetalhe('Miniatura', item.miniaturaGrande || item.miniatura, item.miniaturaCaminho) +
       fotoDetalhe(ehPack ? 'Foto Pack' : 'Blister', item.blisterGrande || item.blister, item.blisterCaminho) +
     '</div>' +
+    linksBuscaValor(item) +
     '<div class="campos">' +
     campo('Ano', item.ano) +
     campo(ehPack ? 'Pack' : 'Tipo', ehPack ? item.pack : item.tipo) +
@@ -582,7 +610,6 @@ function mostrarDetalhe(item) {
       : '') +
     (item.valorData ? campo('Valor consultado em', formatarDataCurta(item.valorData)) : '') +
     '</div>' +
-    linksBuscaValor(item) +
     '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
   document.getElementById('detalhe').classList.add('aberto');
   document.getElementById('btnEditarDetalhe')
