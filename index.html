@@ -121,6 +121,48 @@
 
 /* qtde miniaturas no final da tela inicial */
 .qtde { margin-top:16px; margin-bottom:0; }
+
+/* detalhe acompanhando a rolagem e um pouco mais compacto */
+.detalhe { padding:16px; }
+.detalhe h3 { font-size:23px; line-height:1.15; margin:0 0 10px; }
+.fotos-detalhe { gap:12px; margin-bottom:10px; }
+.foto-detalhe { padding:10px; border-radius:12px; }
+.foto-detalhe figcaption { font-size:14px; margin-bottom:6px; }
+.foto-detalhe-img { min-height:150px; }
+.foto-detalhe-img img { max-height:200px; }
+.busca-valor { padding:10px 12px; margin:0 0 10px; }
+.busca-valor h4 { font-size:15px; margin:0 0 8px; }
+.btn-busca { padding:7px 12px; font-size:13px; }
+.campos { gap:10px; }
+.campo { padding:10px; }
+.campo small { font-size:13px; margin-bottom:3px; }
+.campo strong { font-size:16px; line-height:1.2; }
+.detalhe .acoes {
+  position:sticky; bottom:0; margin-top:12px; padding:10px 0 2px;
+  background:#fff;
+}
+.detalhe .acoes button { padding:9px 20px; }
+.fechar-detalhe { margin-bottom:10px; }
+@media (min-width: 821px) {
+  .detalhe {
+    position:sticky; top:88px;
+    max-height:calc(100dvh - 100px);
+    overflow-y:auto; overscroll-behavior:contain;
+  }
+}
+@media (min-width: 821px) and (max-height: 760px) {
+  .detalhe h3 { font-size:21px; margin-bottom:8px; }
+  .foto-detalhe-img { min-height:128px; }
+  .foto-detalhe-img img { max-height:165px; }
+  .busca-valor { padding:8px 10px; margin-bottom:8px; }
+  .campo { padding:8px 10px; }
+  .detalhe .acoes { margin-top:8px; padding-top:8px; }
+}
+@media (min-width: 821px) and (max-height: 640px) {
+  .foto-detalhe-img { min-height:105px; }
+  .foto-detalhe-img img { max-height:132px; }
+  .campo strong { font-size:15px; }
+}
 </style>
 </head>
 <body>
@@ -636,6 +678,7 @@ function mostrarDetalhe(item) {
     '</div>' +
     '<div class="acoes"><button class="btn-primary" id="btnEditarDetalhe">Editar</button></div>';
   document.getElementById('detalhe').classList.add('aberto');
+  document.getElementById('detalhe').scrollTop = 0;
   document.getElementById('btnEditarDetalhe')
     .addEventListener('click', function() { abrirFormulario(item); });
   document.querySelectorAll('.foto-detalhe-img[data-caminho]').forEach(function(elemento) {
