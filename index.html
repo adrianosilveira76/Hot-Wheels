@@ -163,6 +163,30 @@
   .foto-detalhe-img img { max-height:132px; }
   .campo strong { font-size:15px; }
 }
+
+/* foto ampliada ao clicar na Miniatura ou no Blister */
+.foto-detalhe-img img { cursor:zoom-in; }
+.foto-ampliada {
+  position:fixed; inset:0; z-index:90; display:none;
+  align-items:center; justify-content:center; padding:24px;
+  background:rgba(10,10,20,.93); cursor:zoom-out; touch-action:pinch-zoom;
+}
+.foto-ampliada.aberta { display:flex; }
+.foto-ampliada figure { margin:0; text-align:center; }
+.foto-ampliada img {
+  display:block; margin:0 auto; max-width:min(1280px,94vw);
+  max-height:86dvh; width:auto; height:auto; object-fit:contain;
+  background:#fff; border-radius:12px;
+  box-shadow:0 12px 44px rgba(0,0,0,.45);
+}
+.foto-ampliada figcaption {
+  color:#fff; font-weight:bold; margin-top:12px; font-size:16px;
+}
+.foto-ampliada-fechar {
+  position:absolute; top:16px; right:16px; width:46px; height:46px;
+  padding:0; border-radius:50%; background:#fff; color:#16006e;
+  font-size:30px; line-height:1;
+}
 </style>
 </head>
 <body>
@@ -194,6 +218,14 @@
     </div>
   </section>
 </main>
+
+<div id="fotoAmpliada" class="foto-ampliada" aria-hidden="true">
+  <button id="btnFecharFoto" class="foto-ampliada-fechar" aria-label="Fechar foto">×</button>
+  <figure>
+    <img id="fotoAmpliadaImg" alt="">
+    <figcaption id="fotoAmpliadaTitulo"></figcaption>
+  </figure>
+</div>
 
 <div id="modal" class="modal">
   <form id="formulario" class="modal-caixa">
@@ -564,7 +596,9 @@ function aplicarImagem(elemento, url) {
     elemento.innerHTML = '<span>🚗</span>';
     return;
   }
-  elemento.innerHTML = '<img src="' + esc(url) + '" alt="" loading="lazy">';
+  const dica = elemento.classList.contains('foto-detalhe-img')
+    ? ' title="Clique para ampliar"' : '';
+  elemento.innerHTML = '<img src="' + esc(url) + '" alt="" loading="lazy"' + dica + '>';
 }
 
 function enfileirarImagem(caminho, elemento) {
@@ -637,7 +671,7 @@ function campo(rotulo, valor) {
 }
 function fotoDetalhe(rotulo, url, caminho) {
   const conteudo = url && url.indexOf('http') === 0
-    ? '<img src="' + esc(url) + '" alt="">'
+    ? '<img src="' + esc(url) + '" alt="" title="Clique para ampliar">'
     : '<span>🚗</span>';
   return '<figure class="foto-detalhe"><figcaption>' + esc(rotulo) + '</figcaption>' +
     '<div class="foto-detalhe-img" data-caminho="' + esc(caminho || '') + '">' +
@@ -685,6 +719,63 @@ function mostrarDetalhe(item) {
     enfileirarImagem(elemento.dataset.caminho, elemento);
   });
 }
+
+function urlFotoMaior(url) {
+  if (!url) return '';
+  if (url.indexOf('drive.google.com/thumbnail') >= 0) {
+    if (/[?&]sz=w\d+/.test(url)) {
+      return url.replace(/([?&]sz=)w\d+/, '$1w2000');
+    }
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'sz=w2000';
+  }
+  return url;
+}
+
+function abrirFotoAmpliada(img, rotulo) {
+  const caixa = document.getElementById('fotoAmpliada');
+  const ampliada = document.getElementById('fotoAmpliadaImg');
+  const original = img.currentSrc || img.src;
+  ampliada.dataset.fallback = original;
+  ampliada.onerror = function() {
+    if (ampliada.dataset.fallback && ampliada.src !== ampliada.dataset.fallback) {
+      ampliada.src = ampliada.dataset.fallback;
+    }
+  };
+  ampliada.src = urlFotoMaior(original);
+  document.getElementById('fotoAmpliadaTitulo').textContent =
+    (selecionado ? selecionado.nome + ' — ' : '') + rotulo;
+  caixa.classList.add('aberta');
+  caixa.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function fecharFotoAmpliada() {
+  const caixa = document.getElementById('fotoAmpliada');
+  caixa.classList.remove('aberta');
+  caixa.setAttribute('aria-hidden', 'true');
+  document.getElementById('fotoAmpliadaImg').removeAttribute('src');
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('click', function(evento) {
+  const img = evento.target.closest('.foto-detalhe-img img');
+  if (img) {
+    const figura = img.closest('.foto-detalhe');
+    const legenda = figura ? figura.querySelector('figcaption') : null;
+    abrirFotoAmpliada(img, legenda ? legenda.textContent : 'Foto');
+    return;
+  }
+  if (evento.target.id === 'fotoAmpliada' ||
+      evento.target.id === 'btnFecharFoto' ||
+      evento.target.id === 'fotoAmpliadaImg') {
+    fecharFotoAmpliada();
+  }
+});
+
+document.addEventListener('keydown', function(evento) {
+  if (evento.key === 'Escape') fecharFotoAmpliada();
+});
+
 function fecharDetalhe() {
   document.getElementById('detalhe').classList.remove('aberto');
 }
